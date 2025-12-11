@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/auth/register_page.dart';
+import 'package:flutter_application_1/user/dashboard_page.dart';
 import 'package:flutter_application_1/services/auth_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class Loginpage extends StatefulWidget {
   const Loginpage({super.key});
+
   @override
   State<Loginpage> createState() => _LoginpageState();
 }
@@ -12,92 +15,134 @@ class _LoginpageState extends State<Loginpage> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  bool isLoading = false;
-  final AuthService _authService = AuthService();
 
-  void login() async {
+  final AuthService _authService = AuthService();
+  bool isLoading = false;
+
+  Future<void> login() async {
     if (_formKey.currentState!.validate()) {
-      //perform login action
-      setState(() {
-        isLoading = true;
-      });
-      ;
-      String email = _emailController.text;
-      String password = _passwordController.text;
-      //now lets link to an api request
+      setState(() => isLoading = true);
 
       try {
-        final response = await _authService.login(email, password);
+        final response = await _authService.login(
+          _emailController.text,
+          _passwordController.text,
+        );
+
         if (response["success"]) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('Login Successful')));
+          SharedPreferences prefs = await SharedPreferences.getInstance();
+          await prefs.setString("token", response["data"]["token"]);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Login Successful")),
+          );
+          // Navigate to home page here
+          Navigator.pushReplacement(
+  context,
+  MaterialPageRoute(builder: (_) => const DashboardPage()),
+);
+
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Login Failed: ${response["message"]}')),
+            SnackBar(content: Text("Login Failed: ${response["message"]}")),
           );
         }
       } catch (e) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Error: ${e.toString()}")),
+        );
       }
+
+      setState(() => isLoading = false);
     }
+  }
+
+  InputDecoration inputStyle(String label) {
+    return InputDecoration(
+      labelText: label,
+      filled: true,
+      fillColor: Colors.grey.shade100,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: Colors.grey.shade300),
+      ),
+      focusedBorder: const OutlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(12)),
+        borderSide: BorderSide(color: Colors.blue, width: 1.5),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    // TODO: implement build
     return Scaffold(
-      appBar: AppBar(title: const Text('Login Page')),
-      body: Padding(
-        padding: EdgeInsets.all(16.0),
+      appBar: AppBar(
+        title: const Text("Login"),
+        elevation: 0,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
         child: Form(
           key: _formKey,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              const SizedBox(height: 20),
+
+              const Text(
+                "Welcome Back!",
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              ),
+
+              const SizedBox(height: 30),
+
               TextFormField(
                 controller: _emailController,
-                decoration: InputDecoration(
-                  labelText: 'Email',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: inputStyle("Email"),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return 'Please Enter Your Email';
+                    return 'Enter your email';
                   }
                   if (!value.contains('@')) {
-                    return 'Please Enter a valid Email';
+                    return 'Enter a valid email';
                   }
                   return null;
                 },
               ),
-              const SizedBox(height: 16.0),
+
+              const SizedBox(height: 18),
+
               TextFormField(
                 controller: _passwordController,
                 obscureText: true,
-                decoration: InputDecoration(
-                  labelText: 'Password',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please Enter Your Password';
-                  }
-
-                  return null;
-                },
+                decoration: inputStyle("Password"),
+                validator: (value) =>
+                    value!.isEmpty ? "Enter your password" : null,
               ),
-              const SizedBox(height: 20.0),
+
+              const SizedBox(height: 30),
+
               SizedBox(
                 width: double.infinity,
+                height: 50,
                 child: ElevatedButton(
-                  onPressed: login,
-                  child: const Text('Login'),
+                  onPressed: isLoading ? null : login,
+                  style: ElevatedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    backgroundColor: Colors.blue,
+                  ),
+                  child: isLoading
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text("Login", style: TextStyle(fontSize: 18)),
                 ),
               ),
-              const SizedBox(height: 16.0),
+
+              const SizedBox(height: 20),
+
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -107,7 +152,7 @@ class _LoginpageState extends State<Loginpage> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => const RegisterPage(),
+                          builder: (_) => const RegisterPage(),
                         ),
                       );
                     },
@@ -118,9 +163,11 @@ class _LoginpageState extends State<Loginpage> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                  ),
+                  )
                 ],
               ),
+
+              const SizedBox(height: 20),
             ],
           ),
         ),
